@@ -1,0 +1,228 @@
+@{
+    ViewData["Title"] = "Customer Management";
+}
+
+<div class="container-fluid p-0">
+    <h3 class="fw-bold text-dark mb-4" style="font-size: 1.25rem;">Customer Management</h3>
+
+    <!-- Alert Banner -->
+    <div id="customerAlert" class="alert d-none py-2 px-3 small mb-4"></div>
+
+    <!-- Customers Table -->
+    <div class="card">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+            <h5 class="card-title m-0 fw-bold text-dark" style="font-size: 1rem;">Customers List</h5>
+            <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search customers..." style="max-width: 250px;" />
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-striped m-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3 sortable d-none" data-sort="userid" style="width: 120px; cursor: pointer;">User ID <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="fullname" style="cursor: pointer;">Full Name <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="email" style="cursor: pointer;">Email <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="isactive" style="cursor: pointer;">Account Status <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="text-end pe-3" style="width: 180px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="customersTableBody">
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Loading customers...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <!-- Pagination controls -->
+        <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3">
+            <div class="text-muted small" id="paginationInfo">Showing 0 to 0 of 0 entries</div>
+            <nav>
+                <ul class="pagination pagination-sm m-0" id="paginationControls"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let sortBy = "";
+        let sortOrder = "";
+        let currentPage = 1;
+        const pageSize = 10;
+
+        $(document).ready(function () {
+            loadCustomers();
+
+            // Sorting click handler
+            $(".sortable").click(function () {
+                let col = $(this).data("sort");
+                if (sortBy === col) {
+                    sortOrder = sortOrder === "asc" ? "desc" : "asc";
+                } else {
+                    sortBy = col;
+                    sortOrder = "asc";
+                }
+                
+                // Update sorting icons
+                $(".sortable i").removeClass("bi-arrow-up bi-arrow-down").addClass("bi-arrow-down-up text-muted");
+                let icon = $(this).find("i");
+                icon.removeClass("bi-arrow-down-up text-muted");
+                if (sortOrder === "asc") {
+                    icon.addClass("bi-arrow-up text-primary");
+                } else {
+                    icon.addClass("bi-arrow-down text-primary");
+                }
+
+                currentPage = 1; // Reset to page 1 on sort change
+                loadCustomers();
+            });
+
+            // Filtering search inputs with 300ms debounce
+            let searchTimeout = null;
+            $("#searchInput").on("input", function () {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function () {
+                    currentPage = 1; // Reset to page 1 on search change
+                    loadCustomers();
+                }, 300);
+            });
+        });
+
+        function loadCustomers() {
+            let params = {
+                sortBy: sortBy,
+                sortOrder: sortOrder,
+                search: $("#searchInput").val(),
+                pageNumber: currentPage,
+                pageSize: pageSize
+            };
+
+            $.ajax({
+                url: "/api/CustomerApi",
+                type: "GET",
+                data: params,
+                success: function (res) {
+                    let data = res.data;
+                    let totalCount = res.totalCount;
+                    let html = "";
+                    if (data.length === 0) {
+                        html = `<tr><td colspan="5" class="text-center text-muted py-3">No customers found.</td></tr>`;
+                    } else {
+                        data.forEach(c => {
+                            let statusBadge = c.isActive 
+                                ? `<span class="badge bg-success">Active</span>` 
+                                : `<span class="badge bg-secondary">Deactivated</span>`;
+
+                            let actionBtn = c.isActive 
+                                ? `<button class="btn btn-outline-danger btn-xs py-1 px-2 border" onclick="toggleStatus(${c.userId})">Deactivate</button>` 
+                                : `<button class="btn btn-outline-success btn-xs py-1 px-2 border" onclick="toggleStatus(${c.userId})">Activate</button>`;
+
+                            html += `
+                                <tr>
+                                    <td class="ps-3 fw-semibold text-secondary d-none">#${c.userId}</td>
+                                    <td class="fw-medium">${escapeHtml(c.fullName)}</td>
+                                    <td>${escapeHtml(c.email)}</td>
+                                    <td>${statusBadge}</td>
+                                    <td class="text-end pe-3">
+                                        ${actionBtn}
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    $("#customersTableBody").html(html);
+                    renderPagination(totalCount);
+                },
+                error: function () {
+                    $("#customersTableBody").html(`<tr><td colspan="5" class="text-center text-danger py-3">Error fetching customer list.</td></tr>`);
+                }
+            });
+        }
+
+        function renderPagination(totalCount) {
+            let totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages < 1) totalPages = 1;
+            
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startEntry = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            let endEntry = Math.min(currentPage * pageSize, totalCount);
+            $("#paginationInfo").text(`Showing ${startEntry} to ${endEntry} of ${totalCount} entries`);
+
+            let html = "";
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;"><i class="bi bi-chevron-left"></i></a>
+            </li>`;
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+                </li>`;
+            }
+
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;"><i class="bi bi-chevron-right"></i></a>
+            </li>`;
+
+            $("#paginationControls").html(html);
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadCustomers();
+        }
+
+        function toggleStatus(id) {
+            if (confirm("Are you sure you want to change this customer's active status?")) {
+                $.ajax({
+                    url: `/api/CustomerApi/${id}/deactivate`,
+                    type: "PUT",
+                    success: function (res) {
+                        if (res.success) {
+                            showAlert("success", res.message);
+                            loadCustomers();
+                        }
+                    },
+                    error: function (xhr) {
+                        let msg = "Failed to toggle customer status.";
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        showAlert("danger", msg);
+                    }
+                });
+            }
+        }
+
+        function showAlert(type, msg) {
+            $("#customerAlert")
+                .removeClass("d-none alert-success alert-danger")
+                .addClass("alert-" + type)
+                .text(msg);
+            setTimeout(() => {
+                $("#customerAlert").addClass("d-none");
+            }, 4000);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+    <style>
+        .btn-xs {
+            font-size: 0.775rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+    </style>
+}

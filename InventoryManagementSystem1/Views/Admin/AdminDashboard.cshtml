@@ -1,0 +1,471 @@
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    var userName = HttpContextAccessor.HttpContext?.Session.GetString("UserName");
+}
+
+<style>
+    .welcome-banner {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .welcome-banner h1 {
+        font-size: 1.65rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 0.25rem;
+    }
+
+    .welcome-banner p {
+        color: #64748b;
+        margin: 0;
+        font-size: 0.95rem;
+    }
+
+    .dashboard-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 1.25rem;
+    }
+
+    .info-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .info-card h6 {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #64748b;
+        margin-bottom: 0.35rem;
+        letter-spacing: 0.05em;
+    }
+
+    .info-card h2 {
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .icon-box {
+        font-size: 1.5rem;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+    }
+
+    .ib-blue {
+        background-color: #f0f7ff;
+        color: #2563eb;
+    }
+
+    .ib-green {
+        background-color: #f0fdf4;
+        color: #16a34a;
+    }
+
+    .ib-purple {
+        background-color: #faf5ff;
+        color: #9333ea;
+    }
+
+    .ib-amber {
+        background-color: #fffbeb;
+        color: #d97706;
+    }
+</style>
+
+<div class="container-fluid p-0">
+    <!-- Welcome Header -->
+    <div class="welcome-banner">
+        <h1>Hello, @userName!</h1>
+        <p>Here is the overview of the Inventory Management System.</p>
+    </div>
+
+    <!-- Error Alert -->
+    <div id="dashboardError" class="alert alert-danger d-none py-2 px-3 small"></div>
+
+    <div class="mb-4">
+        <h3 class="dashboard-title">System Summary</h3>
+        <div class="row g-3">
+            <!-- Total Products -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/Admin/Products" class="text-decoration-none">
+                    <div class="info-card">
+                        <div>
+                            <h6>Total Products</h6>
+                            <h2 id="totalProducts">0</h2>
+                        </div>
+                        <div class="icon-box ib-blue">
+                            <i class="bi bi-box-seam"></i>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <!-- Total Stock -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="info-card">
+                    <div>
+                        <h6>Total Stock</h6>
+                        <h2 id="totalStock">0</h2>
+                    </div>
+                    <div class="icon-box ib-green">
+                        <i class="bi bi-stack"></i>
+                    </div>
+                </div>
+            </div>
+            <!-- Customers -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/Admin/Customers" class="text-decoration-none">
+                    <div class="info-card">
+                        <div>
+                            <h6>Active Customers</h6>
+                            <h2 id="totalCustomers">0</h2>
+                        </div>
+                        <div class="icon-box ib-purple">
+                            <i class="bi bi-people"></i>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <!-- Pending Orders -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/Admin/Orders" class="text-decoration-none">
+                    <div class="info-card">
+                        <div>
+                            <h6>Pending Orders</h6>
+                            <h2 id="pendingOrders">0</h2>
+                        </div>
+                        <div class="icon-box ib-amber">
+                            <i class="bi bi-clock-history"></i>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inventory Stock Alerts and Selling Lists -->
+    <div class="row g-3 mb-4">
+        <!-- Out of Stock Items -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="m-0 fw-bold text-danger"><i class="bi bi-exclamation-circle me-1"></i> Out of Stock Items</h6>
+                </div>
+                <div class="card-body p-0" style="max-height: 250px; overflow-y: auto;">
+                    <ul class="list-group list-group-flush" id="outOfStockList">
+                        <li class="list-group-item text-muted text-center py-3">Loading...</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Low Stock Items -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="m-0 fw-bold text-warning"><i class="bi bi-graph-down me-1"></i> Low Stock Items (1 - 5)</h6>
+                </div>
+                <div class="card-body p-0" style="max-height: 250px; overflow-y: auto;">
+                    <table class="table table-hover table-striped m-0" style="font-size: 0.875rem;">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Product</th>
+                                <th class="text-end pe-3">Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lowStockList">
+                            <tr>
+                                <td colspan="2" class="text-center text-muted py-3">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Highest Selling Products -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="m-0 fw-bold text-success"><i class="bi bi-trophy me-1"></i> Highest Selling Products</h6>
+                </div>
+                <div class="card-body p-0" style="max-height: 250px; overflow-y: auto;">
+                    <table class="table table-hover table-striped m-0" style="font-size: 0.875rem;">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Product</th>
+                                <th class="text-end pe-3">Sold Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="highestSellingList">
+                            <tr>
+                                <td colspan="2" class="text-center text-muted py-3">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Information Table -->
+    <div class="card mb-4">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+            <h5 class="card-title m-0 fw-bold text-dark" style="font-size: 1.05rem;">Stock Information</h5>
+            <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search stock..." style="max-width: 250px;" />
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-striped m-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3 sortable" data-sort="productname" style="cursor: pointer; user-select: none;">Product Name <i class="sort-icon bi bi-arrow-up text-primary small ms-1"></i></th>
+                        <th class="sortable" data-sort="category" style="cursor: pointer; user-select: none;">Category <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                        <th class="sortable" data-sort="price" style="cursor: pointer; user-select: none;">Price <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                        <th class="sortable" data-sort="quantity" style="cursor: pointer; user-select: none;">Available Quantity <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                        <th class="pe-3 sortable" data-sort="stockstatus" style="cursor: pointer; user-select: none;">Status <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                    </tr>
+                </thead>
+                <tbody id="stockTableBody">
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Loading stock data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <!-- Pagination controls -->
+        <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3">
+            <div class="text-muted small" id="paginationInfo">Showing 0 to 0 of 0 entries</div>
+            <nav>
+                <ul class="pagination pagination-sm m-0" id="paginationControls"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentSortBy = "productname";
+        let currentSortOrder = "asc";
+        let debounceTimer;
+        let currentPage = 1;
+        const pageSize = 10;
+
+        $(document).ready(function () {
+            // Load dashboard stats
+            $.ajax({
+                url: "/api/DashboardApi",
+                type: "GET",
+                success: function (data) {
+                    if (data.role === "Admin") {
+                        $("#totalProducts").text(data.totalProducts);
+                        $("#totalStock").text(data.totalStock);
+                        $("#totalCustomers").text(data.totalCustomers);
+                        $("#pendingOrders").text(data.pendingOrders);
+
+                        // Populate Out of Stock List
+                        let oosHtml = "";
+                        if (data.outOfStockProducts.length === 0) {
+                            oosHtml = `<li class="list-group-item text-center text-muted py-3">No out-of-stock items.</li>`;
+                        } else {
+                            data.outOfStockProducts.forEach(p => {
+                                oosHtml += `<li class="list-group-item py-2 ps-3 fw-medium text-danger">~${escapeHtml(p.productName)}</li>`;
+                            });
+                        }
+                        $("#outOfStockList").html(oosHtml);
+
+                        // Populate Low Stock List
+                        let lsHtml = "";
+                        if (data.lowStockProducts.length === 0) {
+                            lsHtml = `<tr><td colspan="2" class="text-center text-muted py-3">No low-stock items.</td></tr>`;
+                        } else {
+                            data.lowStockProducts.forEach(p => {
+                                lsHtml += `
+                                    <tr>
+                                        <td class="ps-3 fw-medium">${escapeHtml(p.productName)}</td>
+                                        <td class="text-end pe-3 fw-semibold text-warning">${p.quantity}</td>
+                                    </tr>
+                                `;
+                            });
+                        }
+                        $("#lowStockList").html(lsHtml);
+
+                        // Populate Highest Selling List
+                        let hsHtml = "";
+                        if (data.highestSellingProducts.length === 0) {
+                            hsHtml = `<tr><td colspan="2" class="text-center text-muted py-3">No sales recorded yet.</td></tr>`;
+                        } else {
+                            data.highestSellingProducts.forEach(p => {
+                                hsHtml += `
+                                    <tr>
+                                        <td class="ps-3 fw-medium">${escapeHtml(p.productName)}</td>
+                                        <td class="text-end pe-3 fw-semibold text-success">${p.soldQuantity}</td>
+                                    </tr>
+                                `;
+                            });
+                        }
+                        $("#highestSellingList").html(hsHtml);
+
+                    } else {
+                        // Safe fallback in case user logged in as customer tries to view
+                        window.location.href = "/Customer/Dashboard";
+                    }
+                },
+                error: function () {
+                    $("#dashboardError").removeClass("d-none").text("Error loading dashboard metrics.");
+                }
+            });
+
+            // Initial load of products list
+            loadStockTable();
+
+            // Header click handler for sorting
+            $(".sortable").click(function () {
+                let sortByField = $(this).data("sort");
+                if (currentSortBy === sortByField) {
+                    currentSortOrder = currentSortOrder === "asc" ? "desc" : "asc";
+                } else {
+                    currentSortBy = sortByField;
+                    currentSortOrder = "asc";
+                }
+                
+                // Update sort icons
+                $(".sortable .sort-icon").removeClass("bi-arrow-up bi-arrow-down").addClass("bi-arrow-down-up text-muted");
+                let activeIcon = $(this).find(".sort-icon");
+                if (currentSortOrder === "asc") {
+                    activeIcon.removeClass("bi-arrow-down-up text-muted").addClass("bi-arrow-up text-primary");
+                } else {
+                    activeIcon.removeClass("bi-arrow-down-up text-muted").addClass("bi-arrow-down text-primary");
+                }
+
+                currentPage = 1; // Reset to page 1 on sort change
+                loadStockTable();
+            });
+
+            // Filter inputs keyup/input handler (debounced)
+            $("#searchInput").on("keyup input", function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    currentPage = 1; // Reset to page 1 on search change
+                    loadStockTable();
+                }, 300);
+            });
+        });
+
+        function loadStockTable() {
+            let sortBy = currentSortBy;
+            let sortOrder = currentSortOrder;
+            let search = $("#searchInput").val() || "";
+
+            let url = `/api/ProductApi?sortBy=${encodeURIComponent(sortBy)}&sortOrder=${encodeURIComponent(sortOrder)}` +
+                      `&search=${encodeURIComponent(search)}` +
+                      `&pageNumber=${currentPage}` +
+                      `&pageSize=${pageSize}`;
+
+            $.ajax({
+                url: url,
+                type: "GET",
+                success: function (res) {
+                    let data = res.data;
+                    let totalCount = res.totalCount;
+                    let html = "";
+                    if (data.length === 0) {
+                        html = `<tr><td colspan="5" class="text-center text-muted py-3">No products match your search filters.</td></tr>`;
+                    } else {
+                        data.forEach(p => {
+                            let badge = "";
+                            if (p.quantity === 0) {
+                                badge = `<span class="badge bg-danger">Out of Stock</span>`;
+                            } else if (p.quantity <= 5) {
+                                badge = `<span class="badge bg-warning text-dark">Low Stock</span>`;
+                            } else {
+                                badge = `<span class="badge bg-success">In Stock</span>`;
+                            }
+
+                            html += `
+                                <tr>
+                                    <td class="ps-3 fw-medium">${escapeHtml(p.productName)}</td>
+                                    <td>${escapeHtml(p.categoryName)}</td>
+                                    <td>$${p.price.toFixed(2)}</td>
+                                    <td>${p.quantity}</td>
+                                    <td class="pe-3">${badge}</td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    $("#stockTableBody").html(html);
+                    renderPagination(totalCount);
+                },
+                error: function () {
+                    $("#stockTableBody").html(`<tr><td colspan="5" class="text-center text-danger py-3">Error fetching stock list.</td></tr>`);
+                }
+            });
+        }
+
+        function renderPagination(totalCount) {
+            let totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages < 1) totalPages = 1;
+            
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startEntry = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            let endEntry = Math.min(currentPage * pageSize, totalCount);
+            $("#paginationInfo").text(`Showing ${startEntry} to ${endEntry} of ${totalCount} entries`);
+
+            let html = "";
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;"><i class="bi bi-chevron-left"></i></a>
+            </li>`;
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+                </li>`;
+            }
+
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;"><i class="bi bi-chevron-right"></i></a>
+            </li>`;
+
+            $("#paginationControls").html(html);
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadStockTable();
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+}

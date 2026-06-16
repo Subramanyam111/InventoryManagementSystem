@@ -1,0 +1,439 @@
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@{
+    ViewData["Title"] = "Customer Dashboard";
+    var userName = HttpContextAccessor.HttpContext?.Session.GetString("UserName");
+}
+
+<style>
+    .welcome-banner {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .welcome-banner h1 {
+        font-size: 1.65rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 0.25rem;
+    }
+
+    .welcome-banner p {
+        color: #64748b;
+        margin: 0;
+        font-size: 0.95rem;
+    }
+
+    .dashboard-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 1.25rem;
+    }
+
+    .info-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .info-card h6 {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #64748b;
+        margin-bottom: 0.35rem;
+        letter-spacing: 0.05em;
+    }
+
+    .info-card h2 {
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .icon-box {
+        font-size: 1.5rem;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+    }
+
+    .ib-blue {
+        background-color: #f0f7ff;
+        color: #2563eb;
+    }
+
+    .ib-green {
+        background-color: #f0fdf4;
+        color: #16a34a;
+    }
+
+    .ib-purple {
+        background-color: #faf5ff;
+        color: #9333ea;
+    }
+
+    .ib-amber {
+        background-color: #fffbeb;
+        color: #d97706;
+    }
+</style>
+
+<div class="container-fluid p-0">
+    <!-- Welcome Header -->
+    <div class="welcome-banner">
+        <h1>Welcome, @userName!</h1>
+        <p>Manage your orders and view your purchase history below.</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="mb-4">
+        <h3 class="dashboard-title">Your Activity Summary</h3>
+        <div class="row g-3">
+            <!-- Total Orders -->
+            <div class="col-12 col-md-4">
+                <div class="info-card">
+                    <div>
+                        <h6>Your Total Orders</h6>
+                        <h2 id="totalOrders">0</h2>
+                    </div>
+                    <div class="icon-box ib-blue">
+                        <i class="bi bi-cart"></i>
+                    </div>
+                </div>
+            </div>
+            <!-- Pending Orders -->
+            <div class="col-12 col-md-4">
+                <div class="info-card">
+                    <div>
+                        <h6>Pending Orders</h6>
+                        <h2 id="pendingOrders">0</h2>
+                    </div>
+                    <div class="icon-box ib-amber">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                </div>
+            </div>
+            <!-- Approved Orders -->
+            <div class="col-12 col-md-4">
+                <div class="info-card">
+                    <div>
+                        <h6>Approved Orders</h6>
+                        <h2 id="approvedOrders">0</h2>
+                    </div>
+                    <div class="icon-box ib-green">
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Orders History Table -->
+    <div class="card mb-4">
+        <div class="card-header bg-white border-top py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="card-title m-0 fw-bold text-dark" style="font-size: 1.05rem;">Your Order History</h5>
+            <div class="d-flex gap-2">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search orders..." style="max-width: 200px;" />
+                <a href="/Customer/PlaceOrder" class="btn btn-primary btn-sm py-1 px-3">
+                    <i class="bi bi-bag-plus me-1"></i> Place New Order
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-striped m-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3 sortable" data-sort="orderid" style="width: 120px; cursor: pointer; user-select: none;">Order No <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                        <th class="sortable" data-sort="orderdate" style="cursor: pointer; user-select: none;">Date <i class="sort-icon bi bi-arrow-down text-primary small ms-1"></i></th>
+                        <th class="sortable" data-sort="totalamount" style="cursor: pointer; user-select: none;">Total Amount <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                        <th class="sortable" data-sort="status" style="cursor: pointer; user-select: none;">Status <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                        <th class="text-end pe-3" style="width: 120px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTableBody">
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Loading your order history...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <!-- Pagination controls -->
+        <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3">
+            <div class="text-muted small" id="paginationInfo">Showing 0 to 0 of 0 entries</div>
+            <nav>
+                <ul class="pagination pagination-sm m-0" id="paginationControls"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- Order Details Modal -->
+<div class="modal fade" id="orderDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header border-bottom py-3">
+                <h5 class="modal-title fw-bold" id="orderDetailsModalLabel" style="font-size: 1.05rem;">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-close="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body py-3">
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-sm-4">
+                        <div class="small text-muted">Order No</div>
+                        <div class="fw-semibold" id="detailOrderId">#0</div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="small text-muted">Order Date</div>
+                        <div class="fw-semibold" id="detailDate">N/A</div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="small text-muted">Status</div>
+                        <div id="detailStatus">N/A</div>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold text-dark mb-2">Items inside Order</h6>
+                <div class="border rounded">
+                    <table class="table table-hover table-striped m-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Product Name</th>
+                                <th>Quantity</th>
+                                <th>Price</th>
+                                <th class="text-end pe-3">Line Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailItemsTableBody">
+                            <!-- Items go here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-end align-items-center mt-3 pe-3">
+                    <div class="text-end">
+                        <span class="text-muted small">Total:</span>
+                        <h4 class="fw-bold text-dark m-0" id="detailTotalAmount">$0.00</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentSortBy = "orderdate";
+        let currentSortOrder = "desc";
+        let debounceTimer;
+        let currentPage = 1;
+        const pageSize = 10;
+
+        $(document).ready(function () {
+            loadDashboardStats();
+            loadOrderHistory();
+
+            // Header click handler for sorting
+            $(".sortable").click(function () {
+                let sortByField = $(this).data("sort");
+                if (currentSortBy === sortByField) {
+                    currentSortOrder = currentSortOrder === "asc" ? "desc" : "asc";
+                } else {
+                    currentSortBy = sortByField;
+                    currentSortOrder = "asc";
+                }
+                
+                // Update sort icons
+                $(".sortable .sort-icon").removeClass("bi-arrow-up bi-arrow-down").addClass("bi-arrow-down-up text-muted");
+                let activeIcon = $(this).find(".sort-icon");
+                if (currentSortOrder === "asc") {
+                    activeIcon.removeClass("bi-arrow-down-up text-muted").addClass("bi-arrow-up text-primary");
+                } else {
+                    activeIcon.removeClass("bi-arrow-down-up text-muted").addClass("bi-arrow-down text-primary");
+                }
+
+                currentPage = 1; // Reset to page 1 on sort change
+                loadOrderHistory();
+            });
+
+            // Filter inputs keyup/input handler (debounced)
+            $("#searchInput").on("keyup input", function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    currentPage = 1; // Reset to page 1 on search change
+                    loadOrderHistory();
+                }, 300);
+            });
+        });
+
+        function loadDashboardStats() {
+            $.ajax({
+                url: "/api/DashboardApi",
+                type: "GET",
+                success: function (data) {
+                    if (data.role === "Customer") {
+                        $("#totalOrders").text(data.totalOrders);
+                        $("#pendingOrders").text(data.pendingOrders);
+                        $("#approvedOrders").text(data.approvedOrders);
+                    } else {
+                        window.location.href = "/Admin/Dashboard";
+                    }
+                }
+            });
+        }
+
+        function loadOrderHistory() {
+            let sortBy = currentSortBy;
+            let sortOrder = currentSortOrder;
+            let search = $("#searchInput").val() || "";
+
+            let url = `/api/OrderApi?sortBy=${encodeURIComponent(sortBy)}&sortOrder=${encodeURIComponent(sortOrder)}` +
+                      `&search=${encodeURIComponent(search)}` +
+                      `&pageNumber=${currentPage}` +
+                      `&pageSize=${pageSize}`;
+
+            $.ajax({
+                url: url,
+                type: "GET",
+                success: function (res) {
+                    let data = res.data;
+                    let totalCount = res.totalCount;
+                    let html = "";
+                    if (data.length === 0) {
+                        html = `<tr><td colspan="5" class="text-center text-muted py-3">No orders found matching your search.</td></tr>`;
+                    } else {
+                        data.forEach(o => {
+                            let badge = "";
+                            if (o.status === "Pending") {
+                                badge = `<span class="badge bg-warning text-dark">Pending</span>`;
+                            } else if (o.status === "Approved") {
+                                badge = `<span class="badge bg-success">Approved</span>`;
+                            } else {
+                                badge = `<span class="badge bg-danger">Rejected</span>`;
+                            }
+
+                            let date = new Date(o.orderDate).toLocaleString();
+
+                            html += `
+                                <tr>
+                                    <td class="ps-3 fw-semibold text-secondary">#${o.orderId}</td>
+                                    <td>${date}</td>
+                                    <td class="fw-semibold">$${o.totalAmount.toFixed(2)}</td>
+                                    <td>${badge}</td>
+                                    <td class="text-end pe-3">
+                                        <button class="btn btn-outline-primary btn-xs py-1 px-2 border" onclick="viewOrderDetails(${o.orderId})">View Details</button>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    $("#ordersTableBody").html(html);
+                    renderPagination(totalCount);
+                },
+                error: function () {
+                    $("#ordersTableBody").html(`<tr><td colspan="5" class="text-center text-danger py-3">Error fetching order history.</td></tr>`);
+                }
+            });
+        }
+
+        function renderPagination(totalCount) {
+            let totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages < 1) totalPages = 1;
+            
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startEntry = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            let endEntry = Math.min(currentPage * pageSize, totalCount);
+            $("#paginationInfo").text(`Showing ${startEntry} to ${endEntry} of ${totalCount} entries`);
+
+            let html = "";
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;"><i class="bi bi-chevron-left"></i></a>
+            </li>`;
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+                </li>`;
+            }
+
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;"><i class="bi bi-chevron-right"></i></a>
+            </li>`;
+
+            $("#paginationControls").html(html);
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadOrderHistory();
+        }
+
+        function viewOrderDetails(id) {
+            $.ajax({
+                url: "/api/OrderApi/" + id,
+                type: "GET",
+                success: function (order) {
+                    $("#detailOrderId").text("#" + order.orderId);
+                    $("#detailDate").text(new Date(order.orderDate).toLocaleString());
+                    
+                    let badge = "";
+                    if (order.status === "Pending") {
+                        badge = `<span class="badge bg-warning text-dark">Pending</span>`;
+                    } else if (order.status === "Approved") {
+                        badge = `<span class="badge bg-success">Approved</span>`;
+                    } else {
+                        badge = `<span class="badge bg-danger">Rejected</span>`;
+                    }
+                    $("#detailStatus").html(badge);
+
+                    let itemsHtml = "";
+                    order.items.forEach(item => {
+                        itemsHtml += `
+                            <tr>
+                                <td class="ps-3 fw-medium">${escapeHtml(item.productName)}</td>
+                                <td>${item.quantity}</td>
+                                <td>$${item.price.toFixed(2)}</td>
+                                <td class="text-end pe-3 fw-semibold">$${item.lineTotal.toFixed(2)}</td>
+                            </tr>
+                        `;
+                    });
+                    $("#detailItemsTableBody").html(itemsHtml);
+                    $("#detailTotalAmount").text("$" + order.totalAmount.toFixed(2));
+
+                    $("#orderDetailsModal").modal("show");
+                }
+            });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+}

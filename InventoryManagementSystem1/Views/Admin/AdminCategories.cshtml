@@ -1,0 +1,317 @@
+@{
+    ViewData["Title"] = "Category Management";
+}
+
+<div class="container-fluid p-0">
+    <h3 class="fw-bold text-dark mb-4" style="font-size: 1.25rem;">Category Management</h3>
+
+    <!-- Alert Banner -->
+    <div id="categoryAlert" class="alert d-none py-2 px-3 small mb-4"></div>
+
+    <div class="row g-4">
+        <!-- Add/Edit Category Form (Left) -->
+        <div class="col-12 col-lg-4">
+            <div class="card">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h5 class="card-title fw-bold text-dark m-0" id="formHeader" style="font-size: 1rem;">Add New Category</h5>
+                </div>
+                <div class="card-body">
+                    <form id="categoryForm">
+                        <input type="hidden" id="categoryId" />
+                        <div class="mb-3">
+                            <label for="categoryName" class="form-label">Category Name</label>
+                            <input type="text" id="categoryName" class="form-control form-control-sm" placeholder="Enter category name" required />
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm px-3 py-2 flex-grow-1" id="saveButton">Add Category</button>
+                            <button type="button" class="btn btn-secondary btn-sm px-3 py-2 d-none" id="cancelEditBtn" onclick="resetForm()">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Categories Table (Right) -->
+        <div class="col-12 col-lg-8">
+            <div class="card">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title m-0 fw-bold text-dark" style="font-size: 1rem;">Categories List</h5>
+                    <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search categories..." style="max-width: 250px;" />
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped m-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3 sortable d-none" data-sort="id" style="width: 100px; cursor: pointer;">ID <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                                <th class="sortable" data-sort="name" style="cursor: pointer;">Category Name <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                                <th class="text-end pe-3" style="width: 180px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="categoriesTableBody">
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">Loading categories...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pagination controls -->
+                <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3">
+                    <div class="text-muted small" id="paginationInfo">Showing 0 to 0 of 0 entries</div>
+                    <nav>
+                        <ul class="pagination pagination-sm m-0" id="paginationControls"></ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let sortBy = "";
+        let sortOrder = "";
+        let currentPage = 1;
+        const pageSize = 10;
+
+        $(document).ready(function () {
+            loadCategories();
+
+            // Submit Form (Add or Edit)
+            $("#categoryForm").submit(function (e) {
+                e.preventDefault();
+
+                let id = $("#categoryId").val();
+                let name = $("#categoryName").val().trim();
+
+                if (name === "") return;
+
+                let data = {
+                    CategoryName: name
+                };
+
+                if (id) {
+                    // Update
+                    data.CategoryId = parseInt(id);
+                    $.ajax({
+                        url: "/api/CategoryApi/" + id,
+                        type: "PUT",
+                        contentType: "application/json",
+                        data: JSON.stringify(data),
+                        success: function (res) {
+                            if (res.success) {
+                                showAlert("success", res.message);
+                                resetForm();
+                                loadCategories();
+                            }
+                        },
+                        error: function (xhr) {
+                            let msg = "Failed to update category.";
+                            if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                            showAlert("danger", msg);
+                        }
+                    });
+                } else {
+                    // Create
+                    $.ajax({
+                        url: "/api/CategoryApi",
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify(data),
+                        success: function (res) {
+                            if (res.success) {
+                                showAlert("success", res.message);
+                                resetForm();
+                                loadCategories();
+                            }
+                        },
+                        error: function (xhr) {
+                            let msg = "Failed to add category.";
+                            if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                            showAlert("danger", msg);
+                        }
+                    });
+                }
+            });
+
+            // Sorting click handler
+            $(".sortable").click(function () {
+                let col = $(this).data("sort");
+                if (sortBy === col) {
+                    sortOrder = sortOrder === "asc" ? "desc" : "asc";
+                } else {
+                    sortBy = col;
+                    sortOrder = "asc";
+                }
+                
+                // Update sorting icons
+                $(".sortable i").removeClass("bi-arrow-up bi-arrow-down").addClass("bi-arrow-down-up text-muted");
+                let icon = $(this).find("i");
+                icon.removeClass("bi-arrow-down-up text-muted");
+                if (sortOrder === "asc") {
+                    icon.addClass("bi-arrow-up text-primary");
+                } else {
+                    icon.addClass("bi-arrow-down text-primary");
+                }
+
+                currentPage = 1; // Reset to page 1 on sort change
+                loadCategories();
+            });
+
+            // Filtering search inputs with 300ms debounce
+            let searchTimeout = null;
+            $("#searchInput").on("input", function () {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function () {
+                    currentPage = 1; // Reset to page 1 on search change
+                    loadCategories();
+                }, 300);
+            });
+        });
+
+        function loadCategories() {
+            let params = {
+                sortBy: sortBy,
+                sortOrder: sortOrder,
+                search: $("#searchInput").val(),
+                pageNumber: currentPage,
+                pageSize: pageSize
+            };
+
+            $.ajax({
+                url: "/api/CategoryApi",
+                type: "GET",
+                data: params,
+                success: function (res) {
+                    let data = res.data;
+                    let totalCount = res.totalCount;
+                    let html = "";
+                    if (data.length === 0) {
+                        html = `<tr><td colspan="3" class="text-center text-muted py-3">No categories found.</td></tr>`;
+                    } else {
+                        data.forEach(c => {
+                            html += `
+                                <tr>
+                                    <td class="ps-3 fw-semibold text-secondary d-none">#${c.categoryId}</td>
+                                    <td class="fw-medium">${escapeHtml(c.categoryName)}</td>
+                                    <td class="text-end pe-3">
+                                        <button class="btn btn-outline-warning btn-xs py-1 px-2 border" onclick="editCategory(${c.categoryId}, '${escapeHtml(c.categoryName).replace(/'/g, "\\'")}')">Edit</button>
+                                        <button class="btn btn-outline-danger btn-xs py-1 px-2 border" onclick="deleteCategory(${c.categoryId})">Delete</button>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    $("#categoriesTableBody").html(html);
+                    renderPagination(totalCount);
+                },
+                error: function () {
+                    $("#categoriesTableBody").html(`<tr><td colspan="3" class="text-center text-danger py-3">Error fetching categories list.</td></tr>`);
+                }
+            });
+        }
+
+        function renderPagination(totalCount) {
+            let totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages < 1) totalPages = 1;
+            
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startEntry = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            let endEntry = Math.min(currentPage * pageSize, totalCount);
+            $("#paginationInfo").text(`Showing ${startEntry} to ${endEntry} of ${totalCount} entries`);
+
+            let html = "";
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;"><i class="bi bi-chevron-left"></i></a>
+            </li>`;
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+                </li>`;
+            }
+
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;"><i class="bi bi-chevron-right"></i></a>
+            </li>`;
+
+            $("#paginationControls").html(html);
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadCategories();
+        }
+
+        function editCategory(id, name) {
+            $("#categoryId").val(id);
+            $("#categoryName").val(name);
+            $("#formHeader").text("Edit Category");
+            $("#saveButton").text("Save Changes");
+            $("#cancelEditBtn").removeClass("d-none");
+        }
+
+        function resetForm() {
+            $("#categoryId").val("");
+            $("#categoryName").val("");
+            $("#formHeader").text("Add New Category");
+            $("#saveButton").text("Add Category");
+            $("#cancelEditBtn").addClass("d-none");
+        }
+
+        function deleteCategory(id) {
+            if (confirm("Are you sure you want to delete this category? All products under it might lose category links.")) {
+                $.ajax({
+                    url: "/api/CategoryApi/" + id,
+                    type: "DELETE",
+                    success: function (res) {
+                        if (res.success) {
+                            showAlert("success", res.message);
+                            resetForm();
+                            loadCategories();
+                        }
+                    },
+                    error: function (xhr) {
+                        let msg = "Failed to delete category.";
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        showAlert("danger", msg);
+                    }
+                });
+            }
+        }
+
+        function showAlert(type, msg) {
+            $("#categoryAlert")
+                .removeClass("d-none alert-success alert-danger")
+                .addClass("alert-" + type)
+                .text(msg);
+            setTimeout(() => {
+                $("#categoryAlert").addClass("d-none");
+            }, 4000);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+    <style>
+        .btn-xs {
+            font-size: 0.775rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+    </style>
+}

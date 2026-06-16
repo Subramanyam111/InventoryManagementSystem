@@ -1,0 +1,395 @@
+@{
+    ViewData["Title"] = "Place Order";
+}
+
+<div class="container-fluid p-0">
+    <h3 class="fw-bold text-dark mb-4" style="font-size: 1.25rem;">Place New Order</h3>
+
+    <div id="orderAlert" class="alert d-none py-2 px-3 small mb-4"></div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="card">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title fw-bold text-dark m-0" style="font-size: 1rem;">Available Products</h5>
+                    <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search products..." style="max-width: 250px;" />
+                </div>
+                <div class="table-responsive" style="max-height: 550px; overflow-y: auto;">
+                    <table class="table table-hover table-striped m-0">
+                        <thead class="sticky-top bg-white" style="z-index: 1;">
+                            <tr>
+                                <th class="ps-3 sortable" data-sort="productname" style="cursor: pointer; user-select: none;">Product <i class="sort-icon bi bi-arrow-up text-primary small ms-1"></i></th>
+                                <th class="sortable" data-sort="category" style="cursor: pointer; user-select: none;">Category <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                                <th class="sortable" data-sort="price" style="cursor: pointer; user-select: none;">Price <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                                <th class="sortable" data-sort="quantity" style="cursor: pointer; user-select: none;">Stock <i class="sort-icon bi bi-arrow-down-up text-muted small ms-1"></i></th>
+                                <th style="width: 125px;">Qty</th>
+                                <th class="text-end pe-3" style="width: 100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productsTableBody">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">Loading products...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3">
+                    <div class="text-muted small" id="paginationInfo">Showing 0 to 0 of 0 entries</div>
+                    <nav>
+                        <ul class="pagination pagination-sm m-0" id="paginationControls"></ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="card">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h5 class="card-title fw-bold text-dark m-0" style="font-size: 1rem;">Your Cart</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height: 350px;">
+                        <table class="table table-striped m-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Item Name</th>
+                                    <th>Qty</th>
+                                    <th>Price</th>
+                                    <th class="text-end pe-3">Total</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="cartTableBody">
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-3">Your cart is empty.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="p-3 border-top bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-secondary fw-semibold">Grand Total:</span>
+                            <h4 class="fw-bold text-dark m-0" id="cartTotal">$0.00</h4>
+                        </div>
+                        <button class="btn btn-primary w-100 py-2 fw-semibold" id="checkoutBtn" onclick="checkout()" disabled>
+                            <i class="bi bi-cart-check me-1"></i> Place Order
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let products = [];
+        let cart = [];
+        let currentSortBy = "productname";
+        let currentSortOrder = "asc";
+        let debounceTimer;
+        let currentPage = 1;
+        const pageSize = 10;
+
+        $(document).ready(function () {
+            loadProducts();
+
+            // Header click handler for sorting
+            $(".sortable").click(function () {
+                let sortByField = $(this).data("sort");
+                if (currentSortBy === sortByField) {
+                    currentSortOrder = currentSortOrder === "asc" ? "desc" : "asc";
+                } else {
+                    currentSortBy = sortByField;
+                    currentSortOrder = "asc";
+                }
+
+                // Update sort icons
+                $(".sortable .sort-icon").removeClass("bi-arrow-up bi-arrow-down").addClass("bi-arrow-down-up text-muted");
+                let activeIcon = $(this).find(".sort-icon");
+                if (currentSortOrder === "asc") {
+                    activeIcon.removeClass("bi-arrow-down-up text-muted").addClass("bi-arrow-up text-primary");
+                } else {
+                    activeIcon.removeClass("bi-arrow-down-up text-muted").addClass("bi-arrow-down text-primary");
+                }
+
+                currentPage = 1; // Reset to page 1 on sort change
+                loadProducts();
+            });
+
+            // Filter inputs keyup/input handler (debounced)
+            $("#searchInput").on("keyup input", function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    currentPage = 1; // Reset to page 1 on search change
+                    loadProducts();
+                }, 300);
+            });
+        });
+
+        function loadProducts() {
+            let sortBy = currentSortBy;
+            let sortOrder = currentSortOrder;
+            let search = $("#searchInput").val() || "";
+
+            let url = `/api/ProductApi?sortBy=${encodeURIComponent(sortBy)}&sortOrder=${encodeURIComponent(sortOrder)}` +
+                      `&search=${encodeURIComponent(search)}` +
+                      `&pageNumber=${currentPage}` +
+                      `&pageSize=${pageSize}`;
+
+            $.ajax({
+                url: url,
+                type: "GET",
+                success: function (res) {
+                    // Update main array and adjust for items already inside the cart
+                    products = res.data.map(p => {
+                        let itemInCart = cart.find(c => c.productId === p.productId);
+                        if (itemInCart) {
+                            p.quantity = p.quantity - itemInCart.quantity; // Deduct cart quantity from UI display
+                        }
+                        return p;
+                    });
+
+                    let totalCount = res.totalCount;
+                    renderProductsTable();
+                    renderPagination(totalCount);
+                },
+                error: function () {
+                    $("#productsTableBody").html(`<tr><td colspan="6" class="text-center text-danger py-3">Error fetching product catalog.</td></tr>`);
+                }
+            });
+        }
+
+        function renderProductsTable() {
+            let html = "";
+            if (products.length === 0) {
+                html = `<tr><td colspan="6" class="text-center text-muted py-3">No products match your search filters.</td></tr>`;
+            } else {
+                products.forEach(p => {
+                    let stockDisplay = p.quantity;
+                    let action = "";
+                    let qtyInput = "";
+
+                    if (p.quantity <= 0) {
+                        stockDisplay = `<span class="text-danger fw-semibold">Out of Stock</span>`;
+                        qtyInput = `<input type="number" class="form-control form-control-sm px-2 text-center" style="width: 90px;" disabled />`;
+                        action = `<button class="btn btn-secondary btn-xs" disabled>Add</button>`;
+                    } else {
+                        qtyInput = `<input type="number" id="qty-${p.productId}" class="form-control form-control-sm px-2 text-center" style="width: 90px;" min="1" max="${p.quantity}" value="1" />`;
+                        action = `<button class="btn btn-outline-primary btn-xs border" onclick="addToCart(${p.productId})">Add</button>`;
+                    }
+
+                    html += `
+                        <tr>
+                            <td class="ps-3 fw-medium">${escapeHtml(p.productName)}</td>
+                            <td>${escapeHtml(p.categoryName)}</td>
+                            <td>$${p.price.toFixed(2)}</td>
+                            <td>${stockDisplay}</td>
+                            <td>${qtyInput}</td>
+                            <td class="text-end pe-3">${action}</td>
+                        </tr>
+                    `;
+                });
+            }
+            $("#productsTableBody").html(html);
+        }
+
+        function renderPagination(totalCount) {
+            let totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages < 1) totalPages = 1;
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startEntry = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            let endEntry = Math.min(currentPage * pageSize, totalCount);
+            $("#paginationInfo").text(`Showing ${startEntry} to ${endEntry} of ${totalCount} entries`);
+
+            let html = "";
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;"><i class="bi bi-chevron-left"></i></a>
+            </li>`;
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+                </li>`;
+            }
+
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;"><i class="bi bi-chevron-right"></i></a>
+            </li>`;
+
+            $("#paginationControls").html(html);
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadProducts();
+        }
+
+        function addToCart(id) {
+            let product = products.find(p => p.productId === id);
+            if (!product) return;
+
+            let qtyInput = $(`#qty-${id}`);
+            let qty = parseInt(qtyInput.val());
+
+            if (isNaN(qty) || qty <= 0) {
+                showAlert("danger", "Invalid quantity selected.");
+                return;
+            }
+
+            if (qty > product.quantity) {
+                showAlert("danger", `Cannot add ${qty} items. Only ${product.quantity} left in stock.`);
+                return;
+            }
+
+            // Deduct from the live frontend inventory stock array immediately
+            product.quantity -= qty;
+
+            // Check if already in cart
+            let cartItem = cart.find(item => item.productId === id);
+            if (cartItem) {
+                cartItem.quantity += qty;
+            } else {
+                cart.push({
+                    productId: product.productId,
+                    productName: product.productName,
+                    price: product.price,
+                    quantity: qty
+                });
+            }
+
+            showAlert("success", `Added ${product.productName} to cart.`);
+            renderProductsTable(); // Refresh product row displays with the new lower stock quantity
+            renderCart();
+        }
+
+        function removeFromCart(id) {
+            let cartItem = cart.find(item => item.productId === id);
+            if (cartItem) {
+                // If the product is currently visible on the page, restore its stock value
+                let product = products.find(p => p.productId === id);
+                if (product) {
+                    product.quantity += cartItem.quantity;
+                }
+            }
+
+            cart = cart.filter(item => item.productId !== id);
+            renderProductsTable(); // Refresh table so the returned stock numbers are drawn back in real-time
+            renderCart();
+        }
+
+        function renderCart() {
+            let html = "";
+            let grandTotal = 0;
+
+            if (cart.length === 0) {
+                html = `<tr><td colspan="5" class="text-center text-muted py-3">Your cart is empty.</td></tr>`;
+                $("#checkoutBtn").prop("disabled", true);
+            } else {
+                cart.forEach(item => {
+                    let total = item.price * item.quantity;
+                    grandTotal += total;
+
+                    html += `
+                        <tr>
+                            <td class="ps-3 fw-medium text-dark">${escapeHtml(item.productName)}</td>
+                            <td>${item.quantity}</td>
+                            <td>$${item.price.toFixed(2)}</td>
+                            <td class="text-end pe-3 fw-semibold">$${total.toFixed(2)}</td>
+                            <td>
+                                <button class="btn text-danger py-0 px-1" onclick="removeFromCart(${item.productId})"><i class="bi bi-trash"></i></button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                $("#checkoutBtn").prop("disabled", false);
+            }
+
+            $("#cartTableBody").html(html);
+            $("#cartTotal").text("$" + grandTotal.toFixed(2));
+        }
+
+        function checkout() {
+            if (cart.length === 0) return;
+
+            let orderData = {
+                Items: cart.map(item => ({
+                    ProductId: item.productId,
+                    Quantity: item.quantity
+                }))
+            };
+
+            $("#checkoutBtn").prop("disabled", true).text("Placing Order...");
+
+            $.ajax({
+                url: "/api/OrderApi",
+                type: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(orderData),
+                success: function (res) {
+                    if (res.success) {
+                        cart = [];
+                        renderCart();
+                        showAlert("success", res.message);
+                        setTimeout(() => {
+                            window.location.href = "/Customer/Dashboard";
+                        }, 1500);
+                    }
+                },
+                error: function (xhr) {
+                    let msg = "Failed to place order.";
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    showAlert("danger", msg);
+                    $("#checkoutBtn").prop("disabled", false).html(`<i class="bi bi-cart-check me-1"></i> Place Order`);
+                }
+            });
+        }
+
+        function showAlert(type, msg) {
+            $("#orderAlert")
+                .removeClass("d-none alert-success alert-danger")
+                .addClass("alert-" + type)
+                .text(msg);
+            setTimeout(() => {
+                $("#orderAlert").addClass("d-none");
+            }, 4000);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+    <style>
+        .btn-xs {
+            font-size: 0.775rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+        /* Hide spinner controls in number inputs to prevent them from cutting off digits */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+}

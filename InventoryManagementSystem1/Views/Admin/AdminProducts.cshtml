@@ -1,0 +1,434 @@
+@{
+    ViewData["Title"] = "Product Management";
+}
+
+<div class="container-fluid p-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-dark m-0" style="font-size: 1.25rem;">Product Management</h3>
+        <button class="btn btn-primary btn-sm py-2 px-3" data-bs-toggle="modal" data-bs-target="#addProductModal" onclick="resetAddForm()">
+            <i class="bi bi-plus-circle me-1"></i> Add Product
+        </button>
+    </div>
+
+    <div id="productAlert" class="alert d-none py-2 px-3 small"></div>
+
+    <div class="card">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+            <h5 class="card-title m-0 fw-bold text-dark" style="font-size: 1rem;">Products List</h5>
+            <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search products..." style="max-width: 250px;" />
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-striped m-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3 sortable d-none" data-sort="id" style="width: 100px; cursor: pointer;">ID <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="name" style="cursor: pointer;">Product Name <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="category" style="cursor: pointer;">Category <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="price" style="cursor: pointer;">Price <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="stock" style="cursor: pointer;">Stock Qty <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="sortable" data-sort="stockstatus" style="cursor: pointer;">Stock Status <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                        <th class="text-end pe-3" style="width: 180px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="productsTableBody">
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Loading products...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3">
+            <div class="text-muted small" id="paginationInfo">Showing 0 to 0 of 0 entries</div>
+            <nav>
+                <ul class="pagination pagination-sm m-0" id="paginationControls"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-labelledby="addProductModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header border-bottom py-3">
+                <h5 class="modal-title fw-bold" id="addProductModalLabel" style="font-size: 1.05rem;">Add New Product</h5>
+                <button type="button" class="btn-close" data-bs-close="modal" aria-label="Close"></button>
+            </div>
+            <form id="addProductForm">
+                <div class="modal-body py-3">
+                    <div id="addError" class="alert alert-danger d-none py-2 px-3 small"></div>
+                    <div class="mb-3">
+                        <label for="addProductName" class="form-label">Product Name</label>
+                        <input type="text" id="addProductName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="addCategorySelect" class="form-label">Category</label>
+                        <select id="addCategorySelect" class="form-select form-select-sm" required>
+                            <option value="">Select Category</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="addPrice" class="form-label">Price ($)</label>
+                        <input type="number" id="addPrice" step="0.01" class="form-control form-control-sm" min="0.01" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="addQuantity" class="form-label">Quantity</label>
+                        <input type="number" id="addQuantity" class="form-control form-control-sm" min="0" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editProductModal" tabindex="-1" aria-labelledby="editProductModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header border-bottom py-3">
+                <h5 class="modal-title fw-bold" id="editProductModalLabel" style="font-size: 1.05rem;">Edit Product</h5>
+                <button type="button" class="btn-close" data-bs-close="modal" aria-label="Close"></button>
+            </div>
+            <form id="editProductForm">
+                <input type="hidden" id="editProductId" />
+                <div class="modal-body py-3">
+                    <div id="editError" class="alert alert-danger d-none py-2 px-3 small"></div>
+                    <div class="mb-3">
+                        <label for="editProductName" class="form-label">Product Name</label>
+                        <input type="text" id="editProductName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="editCategorySelect" class="form-label">Category</label>
+                        <select id="editCategorySelect" class="form-select form-select-sm" required>
+                            <option value="">Select Category</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editPrice" class="form-label">Price ($)</label>
+                        <input type="number" id="editPrice" step="0.01" class="form-control form-control-sm" min="0.01" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="editQuantity" class="form-label">Quantity</label>
+                        <input type="number" id="editQuantity" class="form-control form-control-sm" min="0" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let sortBy = "";
+        let sortOrder = "";
+        let currentPage = 1;
+        const pageSize = 10;
+
+        $(document).ready(function () {
+            loadProducts();
+            loadCategories();
+
+            // Submit Add Product Form
+            $("#addProductForm").submit(function (e) {
+                e.preventDefault();
+                $("#addError").addClass("d-none").text("");
+
+                let data = {
+                    ProductName: $("#addProductName").val().trim(),
+                    CategoryId: parseInt($("#addCategorySelect").val()),
+                    Price: parseFloat($("#addPrice").val()),
+                    Quantity: parseInt($("#addQuantity").val())
+                };
+
+                $.ajax({
+                    url: "/api/ProductApi",
+                    type: "POST",
+                    contentType: "application/json",
+                    data: JSON.stringify(data),
+                    success: function (res) {
+                        if (res.success) {
+                            $("#addProductModal").modal("hide");
+                            showAlert("success", res.message);
+                            loadProducts();
+                        }
+                    },
+                    error: function (xhr) {
+                        let msg = "Failed to add product.";
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        $("#addError").removeClass("d-none").text(msg);
+                    }
+                });
+            });
+
+            // Submit Edit Product Form
+            $("#editProductForm").submit(function (e) {
+                e.preventDefault();
+                $("#editError").addClass("d-none").text("");
+                let id = $("#editProductId").val();
+
+                let data = {
+                    ProductId: parseInt(id),
+                    ProductName: $("#editProductName").val().trim(),
+                    CategoryId: parseInt($("#editCategorySelect").val()),
+                    Price: parseFloat($("#editPrice").val()),
+                    Quantity: parseInt($("#editQuantity").val())
+                };
+
+                $.ajax({
+                    url: "/api/ProductApi/" + id,
+                    type: "PUT",
+                    contentType: "application/json",
+                    data: JSON.stringify(data),
+                    success: function (res) {
+                        if (res.success) {
+                            $("#editProductModal").modal("hide");
+                            showAlert("success", res.message);
+                            loadProducts();
+                        }
+                    },
+                    error: function (xhr) {
+                        let msg = "Failed to edit product.";
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        $("#editError").removeClass("d-none").text(msg);
+                    }
+                });
+            });
+
+            // Sorting click handler
+            $(".sortable").click(function () {
+                let col = $(this).data("sort");
+                if (sortBy === col) {
+                    sortOrder = sortOrder === "asc" ? "desc" : "asc";
+                } else {
+                    sortBy = col;
+                    sortOrder = "asc";
+                }
+
+                // Update sorting icons
+                $(".sortable i").removeClass("bi-arrow-up bi-arrow-down").addClass("bi-arrow-down-up text-muted");
+                let icon = $(this).find("i");
+                icon.removeClass("bi-arrow-down-up text-muted");
+                if (sortOrder === "asc") {
+                    icon.addClass("bi-arrow-up text-primary");
+                } else {
+                    icon.addClass("bi-arrow-down text-primary");
+                }
+
+                currentPage = 1; // Reset to page 1 on sort change
+                loadProducts();
+            });
+
+            // Filtering search inputs with 300ms debounce
+            let searchTimeout = null;
+            $("#searchInput").on("input", function () {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function () {
+                    currentPage = 1; // Reset to page 1 on search change
+                    loadProducts();
+                }, 300);
+            });
+        });
+
+        function loadProducts() {
+            let params = {
+                sortBy: sortBy,
+                sortOrder: sortOrder,
+                search: $("#searchInput").val(),
+                pageNumber: currentPage,
+                pageSize: pageSize
+            };
+
+            $.ajax({
+                url: "/api/ProductApi",
+                type: "GET",
+                data: params,
+                success: function (res) {
+                    let data = res.data;
+                    let totalCount = res.totalCount;
+                    let html = "";
+                    if (data.length === 0) {
+                        html = `<tr><td colspan="7" class="text-center text-muted py-3">No products found.</td></tr>`;
+                    } else {
+                        data.forEach(p => {
+                            let statusBadge = "";
+                            if (p.stockStatus === "Out of Stock") {
+                                statusBadge = `<span class="badge bg-danger">Out of Stock</span>`;
+                            } else if (p.stockStatus === "Low Stock") {
+                                statusBadge = `<span class="badge bg-warning text-dark">Low Stock</span>`;
+                            } else {
+                                statusBadge = `<span class="badge bg-success">In Stock</span>`;
+                            }
+
+                            html += `
+                                <tr>
+                                    <td class="ps-3 fw-semibold text-secondary d-none">#${p.productId}</td>
+                                    <td class="fw-medium">${escapeHtml(p.productName)}</td>
+                                    <td>${escapeHtml(p.categoryName)}</td>
+                                    <td>$${p.price.toFixed(2)}</td>
+                                    <td>${p.quantity}</td>
+                                    <td>${statusBadge}</td>
+                                    <td class="text-end pe-3">
+                                        <button class="btn btn-outline-warning btn-xs py-1 px-2 border" onclick="openEditModal(${p.productId})">Edit</button>
+                                        <button class="btn btn-outline-danger btn-xs py-1 px-2 border" onclick="deleteProduct(${p.productId})">Delete</button>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    $("#productsTableBody").html(html);
+                    renderPagination(totalCount);
+                },
+                error: function () {
+                    $("#productsTableBody").html(`<tr><td colspan="7" class="text-center text-danger py-3">Error fetching product list.</td></tr>`);
+                }
+            });
+        }
+
+        function renderPagination(totalCount) {
+            let totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages < 1) totalPages = 1;
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startEntry = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            let endEntry = Math.min(currentPage * pageSize, totalCount);
+            $("#paginationInfo").text(`Showing ${startEntry} to ${endEntry} of ${totalCount} entries`);
+
+            let html = "";
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;"><i class="bi bi-chevron-left"></i></a>
+            </li>`;
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+                </li>`;
+            }
+
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;"><i class="bi bi-chevron-right"></i></a>
+            </li>`;
+
+            $("#paginationControls").html(html);
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadProducts();
+        }
+
+        function resetAddForm() {
+            $("#addProductForm")[0].reset();
+            $("#addError").addClass("d-none").text("");
+        }
+
+        function openEditModal(id) {
+            $("#editError").addClass("d-none").text("");
+            $.ajax({
+                url: "/api/ProductApi/" + id,
+                type: "GET",
+                success: function (p) {
+                    $("#editProductId").val(p.productId);
+                    $("#editProductName").val(p.productName);
+                    $("#editCategorySelect").val(p.categoryId);
+                    $("#editPrice").val(p.price);
+                    $("#editQuantity").val(p.quantity);
+                    $("#editProductModal").modal("show");
+                },
+                error: function () {
+                    showAlert("danger", "Could not fetch product details.");
+                }
+            });
+        }
+
+        function deleteProduct(id) {
+            if (confirm("Are you sure you want to delete this product?")) {
+                $.ajax({
+                    url: "/api/ProductApi/" + id,
+                    type: "DELETE",
+                    success: function (res) {
+                        if (res.success) {
+                            showAlert("success", res.message);
+                            loadProducts();
+                        }
+                    },
+                    error: function (xhr) {
+                        let msg = "Failed to delete product.";
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        showAlert("danger", msg);
+                    }
+                });
+            }
+        }
+
+        function loadCategories() {
+            $.ajax({
+                url: "/api/CategoryApi/dropdown",
+                type: "GET",
+                dataType: "json",
+                success: function (data) {
+                    console.log("Dropdown API triggered successfully. Received data:", data);
+
+                    let options = `<option value="">Select Category</option>`;
+
+                    data.forEach(c => {
+                        options += `<option value="${c.categoryId}">
+                            ${escapeHtml(c.categoryName)}
+                        </option>`;
+                    });
+
+                    $("#addCategorySelect").html(options);
+                    $("#editCategorySelect").html(options);
+                },
+                error: function (xhr, status, error) {
+                    console.error("Dropdown API Error. Status:", status);
+                    console.error("Error Details:", error);
+                    console.error("Server Response:", xhr.responseText);
+                    showAlert("danger", "Failed to load categories for the dropdown. Please check the console.");
+                }
+            });
+        }
+
+        function showAlert(type, msg) {
+            $("#productAlert")
+                .removeClass("d-none alert-success alert-danger")
+                .addClass("alert-" + type)
+                .text(msg);
+            setTimeout(() => {
+                $("#productAlert").addClass("d-none");
+            }, 4000);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+    <style>
+        .btn-xs {
+            font-size: 0.775rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+    </style>
+}

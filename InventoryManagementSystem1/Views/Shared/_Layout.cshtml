@@ -1,0 +1,336 @@
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@{
+    var userId = HttpContextAccessor.HttpContext?.Session.GetInt32("UserId");
+    var userName = HttpContextAccessor.HttpContext?.Session.GetString("UserName");
+    var role = HttpContextAccessor.HttpContext?.Session.GetString("Role");
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Inventory Management System</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+            body {
+                background-color: #f8fafc;
+                font-family: 'Inter', sans-serif;
+                margin: 0;
+                display: flex;
+                min-height: 100vh;
+            }
+
+            .wrapper {
+                display: flex;
+                width: 100%;
+            }
+            /* Sidebar styling */
+            .sidebar {
+                width: 260px;
+                background-color: #0b0f19;
+                color: #f8fafc;
+                display: flex;
+                flex-direction: column;
+                flex-shrink: 0;
+                box-shadow: 4px 0 20px rgba(0, 0, 0, 0.05);
+            }
+
+            .sidebar-brand {
+                padding: 1.75rem 1.5rem;
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-size: 1.25rem;
+                font-weight: 800;
+                letter-spacing: -0.025em;
+                border-bottom: 1px solid #1e293b;
+                display: flex;
+                align-items: center;
+                text-decoration: none;
+                color: #f8fafc;
+            }
+
+            .sidebar-user {
+                padding: 1.15rem 1.5rem;
+                border-bottom: 1px solid #1e293b;
+                background-color: #05070c;
+            }
+
+            .sidebar-menu {
+                list-style: none;
+                padding: 0.75rem 0;
+                margin: 0;
+                flex-grow: 1;
+                display: flex;
+                flex-direction: column;
+            }
+
+                .sidebar-menu .nav-item {
+                    margin: 0;
+                }
+
+                .sidebar-menu .nav-link {
+                    display: flex;
+                    align-items: center;
+                    padding: 0.8rem 1.25rem;
+                    color: #94a3b8;
+                    text-decoration: none;
+                    border-radius: 10px;
+                    font-size: 0.925rem;
+                    font-weight: 500;
+                    margin: 0.2rem 1rem;
+                    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+                }
+
+                    .sidebar-menu .nav-link i {
+                        font-size: 1.1rem;
+                        transition: transform 0.2s ease;
+                    }
+
+                    .sidebar-menu .nav-link:hover {
+                        background-color: #1e293b;
+                        color: #ffffff;
+                    }
+
+                        .sidebar-menu .nav-link:hover i {
+                            transform: scale(1.1);
+                        }
+
+                    .sidebar-menu .nav-link.active {
+                        background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+                        color: #ffffff;
+                        font-weight: 600;
+                        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+                    }
+
+                        .sidebar-menu .nav-link.active i {
+                            color: #ffffff;
+                        }
+            /* Content styling */
+            .main-content {
+                flex-grow: 1;
+                padding: 2.5rem;
+                overflow-y: auto;
+                max-height: 100vh;
+            }
+
+            h1, h2, h3, h4, h5, h6 {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                letter-spacing: -0.02em;
+            }
+
+            .card {
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.03), 0 2px 4px -2px rgb(0 0 0 / 0.03), 0 0 0 1px rgb(0 0 0 / 0.01);
+                background-color: #ffffff;
+                overflow: hidden;
+            }
+
+            .table th {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-weight: 700;
+                color: #475569;
+                background-color: #f8fafc;
+                border-bottom: 2px solid #e2e8f0;
+                font-size: 0.8rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                padding: 0.875rem 1rem;
+            }
+
+            .table td {
+                font-size: 0.9rem;
+                color: #334155;
+                vertical-align: middle;
+                padding: 0.875rem 1rem;
+            }
+
+            .table-striped tbody tr:nth-of-type(odd) {
+                background-color: rgba(248, 250, 252, 0.4);
+            }
+
+            .table-hover tbody tr:hover {
+                background-color: #f1f5f9;
+            }
+
+            .btn {
+                border-radius: 8px;
+                font-weight: 500;
+                transition: all 0.15s ease-in-out;
+            }
+
+            .btn-sm {
+                border-radius: 6px;
+            }
+            /* Modern form components */
+            .form-control, .form-select {
+                border-radius: 8px;
+                border: 1px solid #cbd5e1;
+                padding: 0.5rem 0.75rem;
+                font-size: 0.9rem;
+                transition: all 0.15s ease-in-out;
+            }
+
+                .form-control:focus, .form-select:focus {
+                    border-color: #3b82f6;
+                    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+                }
+
+            /* --- GLOBAL LOADING SPINNER OVERLAY --- */
+            #globalLoadingOverlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(255, 255, 255, 0.8);
+                z-index: 99999; /* Higher than sidebar or modals */
+                display: none; /* Controlled via jQuery */
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .global-spinner {
+                border: 5px solid #e2e8f0;
+                border-top: 5px solid #3b82f6; /* Tech Blue */
+                border-bottom: 5px solid #3b82f6; /* Emerald Green */
+                border-radius: 50%;
+                width: 100px;
+                height: 100px;
+                animation: global-spin 0.8s linear infinite;
+            }
+
+            #globalLoadingOverlay p {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-size: 0.95rem;
+                font-weight: 600;
+                color: #1e293b;
+                margin-top: 1rem;
+            }
+            @@keyframes global-spin {
+                0% {
+                    transform: rotate(0deg);
+                }
+
+                100% {
+                    transform: rotate(360deg);
+                }
+            }
+    </style>
+</head>
+<body>
+    <div id="globalLoadingOverlay">
+        <div class="global-spinner"></div>
+        <p>Loading....</p>
+    </div>
+
+    <div class="wrapper">
+        @if (userId != null)
+        {
+            <aside class="sidebar">
+                <a class="sidebar-brand" href="@(role == "Admin" ? "/Admin/Dashboard" : "/Customer/Dashboard")">
+                    <i class="bi bi-box-seam me-2 text-primary"></i> Inventory MS
+                </a>
+                <div class="sidebar-user">
+                    <div class="small text-secondary" style="font-size: 0.75rem;">Logged in as</div>
+                    <div class="fw-semibold text-light">@userName</div>
+                    <span class="badge bg-primary mt-1" style="font-size: 0.7rem; font-weight: 500;">@role</span>
+                </div>
+                <ul class="sidebar-menu">
+                    @if (role == "Admin")
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-dashboard" href="/Admin/Dashboard">
+                                <i class="bi bi-speedometer2 me-2"></i> Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-orders" href="/Admin/Orders">
+                                <i class="bi bi-cart me-2"></i> Orders
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-products" href="/Admin/Products">
+                                <i class="bi bi-archive me-2"></i> Products
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-categories" href="/Admin/Categories">
+                                <i class="bi bi-tags me-2"></i> Categories
+                            </a>
+                        </li>
+                       
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-customers" href="/Admin/Customers">
+                                <i class="bi bi-people me-2"></i> Customers
+                            </a>
+                        </li>
+                    }
+                    else if (role == "Customer")
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-cust-dashboard" href="/Customer/Dashboard">
+                                <i class="bi bi-speedometer2 me-2"></i> Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-placeorder" href="/Customer/PlaceOrder">
+                                <i class="bi bi-bag-plus me-2"></i> Place Order
+                            </a>
+                        </li>
+                    }
+                    <li class="nav-item mt-auto">
+                        <a class="nav-link text-danger" href="/Account/Logout">
+                            <i class="bi bi-box-arrow-right me-2"></i> Logout
+                        </a>
+                    </li>
+                </ul>
+            </aside>
+        }
+
+        <main class="main-content">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        $(document).ready(function() {
+        // Set active sidebar item based on current pathname
+        let path = window.location.pathname.toLowerCase();
+        if (path.includes("/admin/dashboard")) {
+        $("#nav-dashboard").addClass("active");
+        } else if (path.includes("/admin/products")) {
+        $("#nav-products").addClass("active");
+        } else if (path.includes("/admin/categories")) {
+        $("#nav-categories").addClass("active");
+        } else if (path.includes("/admin/orders")) {
+        $("#nav-orders").addClass("active");
+        } else if (path.includes("/admin/customers")) {
+        $("#nav-customers").addClass("active");
+        } else if (path.includes("/customer/dashboard")) {
+        $("#nav-cust-dashboard").addClass("active");
+        } else if (path.includes("/customer/placeorder")) {
+        $("#nav-placeorder").addClass("active");
+        }
+
+        // --- AUTOMATIC GLOBAL AJAX INTERCEPTORS ---
+        // Triggers instantly when an AJAX query hits the backend
+        $(document).ajaxStart(function () {
+        $("#globalLoadingOverlay").css("display", "flex");
+        });
+
+        // Disappears automatically when the backend returns data
+        $(document).ajaxStop(function () {
+        $("#globalLoadingOverlay").hide();
+        });
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
